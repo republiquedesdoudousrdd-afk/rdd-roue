@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎡 Roue des Récompenses RDD</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background:#f5f5f5;
+    text-align:center;
+    margin:20px;
+}
+
+h1{
+    color:#031856;
+}
+
+#wheelContainer{
+    position:relative;
+    width:500px;
+    margin:20px auto;
+}
+
+#arrow{
+    position:absolute;
+    top:-15px;
+    left:50%;
+    transform:translateX(-50%);
+    font-size:50px;
+    color:red;
+    z-index:10;
+}
+
+#wheel{
+    width:500px;
+    height:500px;
+    border-radius:50%;
+    border:8px solid #031856;
+    transition:transform 5s cubic-bezier(0.17,0.67,0.12,0.99);
+}
+
+button{
+    padding:15px 30px;
+    font-size:18px;
+    background:#031856;
+    color:white;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+button:hover{
+    opacity:0.9;
+}
+
+#result{
+    margin-top:20px;
+    font-size:28px;
+    font-weight:bold;
+}
+
+#claimArea{
+    display:none;
+    margin-top:20px;
+}
+
+#playerName{
+    padding:10px;
+    font-size:16px;
+    width:250px;
+    border-radius:8px;
+    border:1px solid #ccc;
+}
+
+.info{
+    margin-top:20px;
+    color:#666;
+    font-size:14px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎡 Roue des Récompenses RDD 🎡</h1>
+
+<div id="wheelContainer">
+    <div id="arrow">▼</div>
+    <canvas id="wheel" width="500" height="500"></canvas>
+</div>
+
+<button onclick="spin()">TOURNER LA ROUE</button>
+
+<div id="result"></div>
+
+<div id="claimArea">
+    <input type="text" id="playerName" placeholder="Votre nom">
+    <br><br>
+    <button onclick="claimReward()">🎁 Réclamer ma récompense</button>
+</div>
+
+<div class="info">
+🧸 1 tour par jour et par personne
+</div>
+
+<script>
+
+const rewards = [
+  { name: "❌ Rien", chance: 27 },
+  { name: "🎉 Deuxième tour", chance: 20 },
+  { name: "📜 Certificat de citoyenneté", chance: 15 },
+  { name: "🛂 Passeport RDD Numérique", chance: 15 },
+  { name: "📬 Carte postale RDD", chance: 15 },
+  { name: "⭐ Abonnement VIP", chance: 5 },
+  { name: "🛍️ -5% Boutique", chance: 3 },
+  { name: "⌚ Montre RDD", chance: 0 }
+];
+
+const colors = [
+"#d62828",
+"#f77f00",
+"#fcbf49",
+"#2a9d8f",
+"#457b9d",
+"#6a4c93",
+"#8d99ae",
+"#111111"
+];
+
+let wonReward = "";
+let rotation = 0;
+let spinning = false;
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const centerX = 250;
+const centerY = 250;
+const radius = 250;
+
+function drawWheel(){
+
+    const arc = (2*Math.PI)/rewards.length;
+
+    for(let i=0;i<rewards.length;i++){
+
+        ctx.beginPath();
+        ctx.moveTo(centerX,centerY);
+        ctx.arc(centerX,centerY,radius,i*arc,(i+1)*arc);
+        ctx.closePath();
+
+        if(rewards[i].name.includes("JACKPOT")){
+            ctx.fillStyle = "#0b0b0b";
+        } else {
+            ctx.fillStyle = colors[i];
+        }
+
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(centerX,centerY);
+        ctx.rotate(i*arc + arc/2);
+
+        ctx.textAlign = "right";
+
+        if(rewards[i].name.includes("JACKPOT")){
+            ctx.fillStyle = "#ffd700";
+            ctx.font = "bold 20px Arial";
+            ctx.shadowColor = "#ffd700";
+            ctx.shadowBlur = 25;
+
+            ctx.strokeStyle = "#ffd700";
+            ctx.lineWidth = 8;
+            ctx.strokeText(rewards[i].name, radius-25, 5);
+        } else {
+            ctx.fillStyle = "white";
+            ctx.font = "bold 14px Arial";
+            ctx.shadowBlur = 0;
+        }
+
+        ctx.fillText(rewards[i].name, radius-25, 5);
+
+        ctx.restore();
+    }
+}
+
+drawWheel();
+
+/* 🔒 1 tour par jour */
+function canSpin(){
+    const today = new Date().toISOString().split("T")[0];
+    return localStorage.getItem("RDD_LAST_SPIN") !== today;
+}
+
+function saveSpin(){
+    const today = new Date().toISOString().split("T")[0];
+    localStorage.setItem("RDD_LAST_SPIN", today);
+}
+
+function getReward(){
+    const rand = Math.random()*100;
+    let total = 0;
+
+    for(const r of rewards){
+        total += r.chance;
+        if(rand <= total) return r;
+    }
+    return rewards[0];
+}
+
+function spin(){
+
+    if(spinning) return;
+
+    if(!canSpin()){
+        alert("⛔ Vous avez déjà utilisé votre tour aujourd'hui");
+        return;
+    }
+
+    spinning = true;
+    document.getElementById("claimArea").style.display = "none";
+
+    const reward = getReward();
+    const index = rewards.findIndex(r => r.name === reward.name);
+
+    const section = 360 / rewards.length;
+    const centerAngle = index * section + section/2;
+    const targetAngle = 270 - centerAngle;
+
+    rotation += 360*(6 + Math.floor(Math.random()*3)) + targetAngle;
+
+    canvas.style.transform = `rotate(${rotation}deg)`;
+
+    setTimeout(()=>{
+
+        wonReward = reward.name;
+
+        document.getElementById("result").innerHTML =
+            "🎉 Vous avez gagné :<br><br>" + reward.name;
+
+        if(reward.name !== "❌ Rien" && reward.name !== "🎉 Deuxième tour"){
+            document.getElementById("claimArea").style.display = "block";
+        }
+
+        saveSpin();
+        spinning = false;
+
+    },5000);
+}
+
+function claimReward(){
+
+    const name = document.getElementById("playerName").value.trim();
+
+    if(!name){
+        alert("Veuillez saisir votre nom");
+        return;
+    }
+
+    const subject = encodeURIComponent("Réclamation récompense RDD");
+
+    const body = encodeURIComponent(
+`Nom : ${name}
+Récompense : ${wonReward}`
+    );
+
+    window.location.href =
+        `mailto:republiquedesdoudous.rdd@gmail.com?subject=${subject}&body=${body}`;
+}
+
+</script>
+
+</body>
+</html>
